@@ -26,8 +26,8 @@
     <div class="row" id="styles"></div>
     <div class="row"><button id="play">Play / pause music</button></div>
   </div>
-  <div><h2>10-band graphic EQ · LED analyser</h2><div id="host-virtual"></div></div>
-  <div><h2>Sonos room · bass, treble, loudness, balance</h2><div id="host-sonos"></div></div>
+  <div><h2>10-band graphic EQ · LED analyser · vertical VU</h2><div id="host-virtual"></div></div>
+  <div><h2>Sonos room · horizontal VU</h2><div id="host-sonos"></div></div>
   <div class="pair">
     <div><h2>LinkPlay / WiiM · sound modes</h2><div id="host-linkplay"></div></div>
     <div><h2>Compact</h2><div id="host-compact"></div></div>
@@ -87,7 +87,7 @@ hass = {
 };
 
 const configs = {
-  "host-virtual": { type: "custom:vintage-eq-card", bands: 10, analyzer_style: "led", demo_playing: true,
+  "host-virtual": { type: "custom:vintage-eq-card", bands: 10, analyzer_style: "led", vu_meter: "vertical", demo_playing: true,
     presets: [
       { name: "Rock", values: [5, 4, 2, -1, -2, -1, 1, 3, 4, 5] },
       { name: "Pop", values: [-1, 1, 3, 4, 3, 1, -1, -1, 1, 2] },
@@ -95,9 +95,9 @@ const configs = {
       { name: "Vocal", values: [-2, -2, -1, 1, 4, 5, 4, 2, 0, -1] },
       { name: "Loud", values: [7, 5, 0, -2, -3, -2, 0, 2, 5, 7] },
     ] },
-  "host-sonos": { type: "custom:vintage-eq-card", entity: "media_player.vardagsrum" },
+  "host-sonos": { type: "custom:vintage-eq-card", entity: "media_player.vardagsrum", vu_meter: "horizontal" },
   "host-linkplay": { type: "custom:vintage-eq-card", entity: "media_player.wiim", theme: "onkyo", width: "wide" },
-  "host-compact": { type: "custom:vintage-eq-card", bands: 7, layout: "compact", theme: "silver", analyzer_style: "led", demo_playing: true },
+  "host-compact": { type: "custom:vintage-eq-card", bands: 7, layout: "compact", theme: "silver", analyzer_style: "led", vu_meter: "vertical", demo_playing: true },
 };
 for (const [host, cfg] of Object.entries(configs)) {
   const el = document.createElement("vintage-eq-card");

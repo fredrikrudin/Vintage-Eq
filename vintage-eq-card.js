@@ -5,7 +5,7 @@
  * License: CC BY-NC 4.0
  */
 
-const VE_VERSION = "1.0.0";
+const VE_VERSION = "1.1.0";
 
 /* ------------------------------------------------------------------ */
 /*  Seven-segment renderer                                             */
@@ -267,6 +267,39 @@ ha-card { display:block; contain:inline-size; min-width:0;
 .fcol.sel .flbl { color:var(--vfd2); }
 .bank-title { display:flex; justify-content:space-between; padding:0 6px; font-size:8px; letter-spacing:.24em; color:var(--label-dim); text-transform:uppercase; }
 
+/* --- LED peak level meter (VU) --------------------------------- */
+.vu { flex:none; display:grid; padding:6px 7px; border-radius:3px; color:#c9ccd1;
+  background:linear-gradient(180deg, #0b0b0c, #040404);
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.9), inset 0 0 0 1px rgba(255,255,255,.06), 0 1px 0 rgba(255,255,255,.1);
+  font-size:7.5px; font-weight:700; letter-spacing:.04em; }
+.vu i { display:block; border-radius:1px; background:currentColor; opacity:.16; transition:opacity .04s; }
+.vu i.on { opacity:1; box-shadow:0 0 4px currentColor, 0 0 9px color-mix(in srgb, currentColor 55%, transparent); }
+.vu i.g { color:#4dff5e; } .vu i.y { color:#dcff2e; } .vu i.a { color:#ffb21a; } .vu i.r { color:#ff3a2a; }
+.vu .lab span { white-space:nowrap; color:#c9ccd1; opacity:.85; }
+.vu .lab span.z { color:#fff; opacity:1; }
+.vu .ch { color:#c9ccd1; opacity:.85; }
+/* vertical: L | scale | R, beside the faders */
+.vu.v { align-self:flex-start; margin-top:var(--foff); height:var(--fh);
+  grid-template-columns:12px 22px 12px; grid-template-rows:1fr auto; gap:3px 4px; padding:6px 6px 4px; }
+.vu.v .bars, .vu.v .lab { display:flex; flex-direction:column-reverse; gap:2px; }
+.vu.v .bars i { flex:1; min-height:2px; }
+.vu.v .lab span { flex:1; display:flex; align-items:center; justify-content:center; line-height:1; min-height:0; overflow:visible; }
+.vu.v .ch { text-align:center; font-size:7px; }
+.compact .vu.v { grid-template-columns:9px 18px 9px; font-size:6px; gap:2px 3px; padding:4px; }
+.compact .vu.v .bars, .compact .vu.v .lab { gap:1px; }
+/* horizontal: like a cassette deck – scale on top, L and R rows */
+.vurow { display:flex; justify-content:center; padding:0 4px 10px; }
+.vu.h { width:100%; max-width:600px; grid-template-columns:auto 1fr; gap:3px 6px; padding:5px 10px 7px; }
+.vu.h .bars, .vu.h .lab { display:flex; gap:3px; }
+.vu.h .bars { height:7px; }
+.vu.h .bars i { flex:1; }
+.vu.h .lab span { flex:1; text-align:center; }
+.vu.h .ch { font-size:7.5px; line-height:7px; }
+.vu.h .unitcell { font-size:7px; color:#c9ccd1; opacity:.85; }
+.compact .vurow { padding:0 2px 6px; }
+.compact .vu.h { padding:3px 8px 5px; font-size:6.5px; }
+.compact .vu.h .bars { height:5px; }
+
 /* --- knob -------------------------------------------------------- */
 .knob-col { display:flex; flex-direction:column; align-items:center; gap:4px; }
 .knob-wrap { position:relative; width:118px; height:118px; touch-action:none; cursor:grab; outline:none; }
@@ -379,6 +412,7 @@ ha-card { display:block; contain:inline-size; min-width:0;
   .line1 { font-size:15px; }
   .brand { font-size:13px; letter-spacing:.24em; }
   .dbscale.r { display:none; }
+  .vu.v .lab { font-size:6.5px; }
 }
 @container (max-width: 420px) {
   .main { grid-template-columns:1fr; grid-template-areas:"vfd" "knob"; }
@@ -583,6 +617,10 @@ function modeCurve(name) {
   const hit = MODE_CURVES.find(([keys]) => keys.some((x) => k.includes(x)));
   return hit ? hit[1] : null;
 }
+/* Peak level meter segments (dB), bottom/left first, like an 80s cassette deck. */
+const VU_SEGS = [-20, -15, -10, -8, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 6];
+const VU_LABELS = [-20, -10, -6, -3, 0, 3, 6];
+const vuColor = (db) => (db >= 6 ? "r" : db >= 3 ? "a" : db >= 0 ? "y" : "g");
 const SWITCH_DOMAINS = ["switch", "input_boolean"];
 const NUMBER_DOMAINS = ["number", "input_number"];
 const SELECT_DOMAINS = ["select", "input_select"];
@@ -614,6 +652,7 @@ class VintageEqCard extends HTMLElement {
       preset_style: "Preset control",
       show_spectrum: "Show spectrum analyser",
       show_curve: "Show EQ curve",
+      vu_meter: "LED peak level meter (VU)",
     };
     const sel = (options) => ({ select: { mode: "dropdown", options } });
     return {
@@ -634,6 +673,11 @@ class VintageEqCard extends HTMLElement {
         { name: "analyzer_style", selector: sel([
           { value: "vfd", label: "VFD – display color with EQ curve" },
           { value: "led", label: "Colored LEDs – green, amber, red" },
+        ]) },
+        { name: "vu_meter", selector: sel([
+          { value: "off", label: "Off" },
+          { value: "vertical", label: "Vertical – beside the faders" },
+          { value: "horizontal", label: "Horizontal – under the display, like a cassette deck" },
         ]) },
         { type: "grid", name: "", schema: [
           { name: "brand", selector: { text: {} } },
@@ -703,6 +747,8 @@ class VintageEqCard extends HTMLElement {
       show_curve: true,
       ...config,
     };
+    const vu = this._config.vu_meter;
+    this._config.vu_meter = vu === true ? "vertical" : ["vertical", "horizontal"].includes(vu) ? vu : "off";
     if (config.analyser_style && !config.analyzer_style) this._config.analyzer_style = config.analyser_style;
     this._structKey = null;
     this._built = false;
@@ -991,6 +1037,7 @@ class VintageEqCard extends HTMLElement {
     const n = r.bands.length;
     const cols = clamp(n * 2, 14, 28);
     this._cols = cols;
+    this._vu = [{ lv: 0, pk: 0, hold: 0 }, { lv: 0, pk: 0, hold: 0 }];
     this._levels = new Array(cols).fill(0);
     this._peaks = new Array(cols).fill(0);
     const hasPower = !!c.entity;
@@ -1009,6 +1056,19 @@ class VintageEqCard extends HTMLElement {
         <div class="knob-minmax">${r.knob === "balance" ? "<span>L</span><span>R</span>" : "<span>MIN</span><span>MAX</span>"}</div>
         <div class="knob-label">${r.knob === "balance" ? "BALANCE" : "VOLUME"}</div>
       </div>`;
+    const vuBars = (ch) => `<div class="bars" data-vu="${ch}">${VU_SEGS.map((db) => `<i class="${vuColor(db)}"></i>`).join("")}</div>`;
+    const vuLab = `<div class="lab">${VU_SEGS.map((db) => `<span class="${db === 0 ? "z" : ""}">${VU_LABELS.includes(db) ? (db > 0 ? "+" + db : db) : ""}</span>`).join("")}</div>`;
+    const vuV = c.vu_meter !== "vertical" ? "" : `
+            <div class="vu v" title="Peak level meter">
+              ${vuBars(0)}${vuLab}${vuBars(1)}
+              <span class="ch">L</span><span class="ch">dB</span><span class="ch">R</span>
+            </div>`;
+    const vuH = c.vu_meter !== "horizontal" ? "" : `
+          <div class="vurow"><div class="vu h" title="Peak level meter">
+            <span class="unitcell">dB</span>${vuLab}
+            <span class="ch">L</span>${vuBars(0)}
+            <span class="ch">R</span>${vuBars(1)}
+          </div></div>`;
     const presetStyle = c.preset_style === "auto" ? (r.presets.list.length <= 7 ? "knob" : "buttons") : c.preset_style;
     this._presetStyle = presetStyle;
     const swInd = r.switches.map((s, i) => `<span data-swind="${i}">${s.label.toUpperCase()}</span>`).join("");
@@ -1064,6 +1124,7 @@ class VintageEqCard extends HTMLElement {
             ${knobHtml}
           </div>
 
+          ${vuH}
           <div class="bank-title"><span>${n}-band graphic equalizer</span><span>${r.bands.every((b) => b.hz) ? "Hz" : (b0.unit || "")}</span></div>
           <div class="bank">
             ${scale("l")}
@@ -1078,7 +1139,7 @@ class VintageEqCard extends HTMLElement {
                   <span class="flbl" title="${b.label}">${b.label}</span>
                 </div>`).join("")}
             </div>
-            ${scale("r")}
+            ${c.vu_meter === "vertical" ? "" : scale("r")}${vuV}
           </div>
 
           <div class="controls">
@@ -1113,6 +1174,7 @@ class VintageEqCard extends HTMLElement {
       l2: $('[data-el="l2"]'),
       ana: $('[data-el="ana"]'),
       cols: [...this.shadowRoot.querySelectorAll(".ana .col")],
+      vu: [...this.shadowRoot.querySelectorAll("[data-vu]")].map((b) => [...b.children]),
       path: $('[data-el="path"]'),
       zero: $('[data-el="zero"]'),
       dots: [...this.shadowRoot.querySelectorAll("[data-dot]")],
@@ -1402,7 +1464,7 @@ class VintageEqCard extends HTMLElement {
 
     // analyser
     this._playing = !c.entity ? !!c.demo_playing : mp?.state === "playing";
-    if (c.show_spectrum !== false) this._ensureSpectrum();
+    if (c.show_spectrum !== false || c.vu_meter !== "off") this._ensureSpectrum();
   }
 
   _bandX(i) { return ((i + 0.5) / this._r.bands.length) * 100; }
@@ -1443,7 +1505,7 @@ class VintageEqCard extends HTMLElement {
   /* ---------------- spectrum analyser (decorative, follows the EQ curve) ---------------- */
 
   _ensureSpectrum() {
-    if (!this._specTimer && this._el?.cols?.length) this._startSpectrum();
+    if (!this._specTimer && (this._el?.cols?.length || this._el?.vu?.length)) this._startSpectrum();
   }
 
   _startSpectrum() {
@@ -1451,11 +1513,11 @@ class VintageEqCard extends HTMLElement {
     this._el.ana.classList.toggle("idle", !this._playing);
     this._specTimer = setInterval(() => {
       const cols = this._el.cols, n = cols.length, playing = this._playing;
-      if (!cols[0]?.isConnected) { this._stopSpectrum(); return; }
+      if (!this._el.unit?.isConnected) { this._stopSpectrum(); return; }
+      let busy = this._updateVu(playing);
       this._el.ana.classList.toggle("idle", !playing);
       const t = Date.now() / 1000;
-      let busy = false;
-      const pitch = 4, H = cols[0].clientHeight || 58, segs = Math.max(4, Math.floor(H / pitch));
+      const pitch = 4, H = cols[0]?.clientHeight || 58, segs = Math.max(4, Math.floor(H / pitch));
       for (let i = 0; i < n; i++) {
         const x = (i + 0.5) / n, g = this._gainAt(x);
         let target;
@@ -1491,6 +1553,33 @@ class VintageEqCard extends HTMLElement {
       }
       if (!playing && !busy) this._stopSpectrum();
     }, 70);
+  }
+
+  /** Peak level meter: fast attack, slow release and peak hold, for the L and R channels. */
+  _updateVu(playing) {
+    const bars = this._el.vu;
+    if (!bars?.length) return false;
+    const t = Date.now() / 1000;
+    let busy = false;
+    const avg = this._levels.length ? this._levels.reduce((a, b) => a + b, 0) / this._levels.length : 0;
+    this._vu.forEach((m, ch) => {
+      let target = 0;
+      if (playing) {
+        const beat = Math.max(0, Math.sin(t * 7.5 + ch * 0.4)) ** 4 * 0.22;
+        const g = this._gainAt(ch ? 0.65 : 0.35) * 0.35;
+        target = clamp(0.42 + avg * 0.35 + beat + g + (Math.random() - 0.5) * 0.22, 0, 1);
+      }
+      m.lv = target > m.lv ? target : Math.max(target, m.lv - 0.035);
+      if (m.lv >= m.pk) { m.pk = m.lv; m.hold = 14; }
+      else if (m.hold > 0) m.hold--;
+      else m.pk = Math.max(0, m.pk - 0.02);
+      if (m.lv > 0.005 || m.pk > 0.005) busy = true;
+      const db = -24 + m.lv * 30, pdb = -24 + m.pk * 30;
+      let peakIdx = -1;
+      VU_SEGS.forEach((s, i) => { if (s <= pdb) peakIdx = i; });
+      bars[ch].forEach((el, i) => el.classList.toggle("on", VU_SEGS[i] <= db || (i === peakIdx && m.pk > 0.02)));
+    });
+    return busy;
   }
 
   _stopSpectrum() { clearInterval(this._specTimer); this._specTimer = null; }

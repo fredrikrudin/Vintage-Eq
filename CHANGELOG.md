@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.1.0 – 2026-12-01
+- **LED peak level meter.** `vu_meter: vertical | horizontal` adds an L/R meter in the style of an 80s cassette deck. It has rectangular LED segments from −20 to +6 dB (green, yellow, amber at +3, red at +6), a printed dB scale and peak hold. `vertical` puts it beside the faders, and `horizontal` puts it in a strip under the display. It can also be set in the visual editor.
+
 ## v1.0.0 – 2026-12-01
 - First release: a late-80s graphic equalizer card with slide faders, a VFD display, an EQ curve and a spectrum analyser.
 - **Colored LED analyser.** `analyzer_style: led` shows green, amber and red LED ladders with peak hold. When the music stops, they settle into the shape of the EQ curve. `vfd` shows bars in the display color with the curve on top.
