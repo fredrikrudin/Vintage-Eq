@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vintage EQ Card – demo</title>
+<style>
+  body { margin:0; padding:24px; background:#1a1b1e; color:#ccc; font-family:system-ui, sans-serif; }
+  h1 { font-size:16px; font-weight:600; margin:0 0 4px; }
+  h2 { font-size:12px; font-weight:600; margin:0 0 6px; color:#999; text-transform:uppercase; letter-spacing:.1em; }
+  p { font-size:13px; margin:0 0 18px; color:#999; }
+  .grid { display:grid; gap:28px; max-width:940px; margin:0 auto; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .row button { background:#2a2b30; color:#ddd; border:1px solid #444; border-radius:6px; padding:4px 10px; cursor:pointer; font-size:12px; }
+  .row button.on { border-color:#7cecff; color:#7cecff; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  @media (max-width:800px) { .pair { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="grid">
+  <div>
+    <h1>Vintage EQ Card</h1>
+    <p>Simulated Home Assistant. Drag the faders (double-click resets to 0), use the mouse wheel or arrow keys, and try the presets and the balance knob.</p>
+    <div class="row" id="themes"></div>
+    <div class="row" id="styles"></div>
+    <div class="row"><button id="play">Play / pause music</button></div>
+  </div>
+  <div><h2>10-band graphic EQ · LED analyser</h2><div id="host-virtual"></div></div>
+  <div><h2>Sonos room · bass, treble, loudness, balance</h2><div id="host-sonos"></div></div>
+  <div class="pair">
+    <div><h2>LinkPlay / WiiM · sound modes</h2><div id="host-linkplay"></div></div>
+    <div><h2>Compact</h2><div id="host-compact"></div></div>
+  </div>
+</div>
+
+<script src="../vintage-eq-card.js"></script>
+<script>
+/* ---- tiny fake Home Assistant ---- */
+const num = (state, name, min = -10, max = 10, step = 1) =>
+  ({ state: String(state), attributes: { friendly_name: name, min, max, step, mode: "slider" } });
+const states = {
+  "media_player.vardagsrum": { state: "playing", attributes: { friendly_name: "Vardagsrum", volume_level: 0.3, is_volume_muted: false,
+    media_title: "Sweet Dreams", media_artist: "Eurythmics", supported_features: 4 | 128 | 256 } },
+  "number.vardagsrum_bass": num(3, "Vardagsrum Bass"),
+  "number.vardagsrum_treble": num(-2, "Vardagsrum Treble"),
+  "number.vardagsrum_balance": num(0, "Vardagsrum Balance", -100, 100, 1),
+  "number.vardagsrum_audio_delay": num(1, "Vardagsrum Audio delay", 0, 5, 1),
+  "switch.vardagsrum_loudness": { state: "on", attributes: { friendly_name: "Vardagsrum Loudness" } },
+  "switch.vardagsrum_night_sound": { state: "off", attributes: { friendly_name: "Vardagsrum Night sound" } },
+  "switch.vardagsrum_speech_enhancement": { state: "off", attributes: { friendly_name: "Vardagsrum Speech enhancement" } },
+  "media_player.wiim": { state: "playing", attributes: { friendly_name: "WiiM Pro", volume_level: 0.4, is_volume_muted: false,
+    supported_features: 4 | 128 | 256 | 65536, sound_mode: "Rock",
+    sound_mode_list: ["Flat", "Classical", "Pop", "Rock", "Jazz", "Vocal"] } },
+};
+const entities = {
+  "media_player.vardagsrum": { entity_id: "media_player.vardagsrum", device_id: "d1", platform: "sonos" },
+  "number.vardagsrum_bass": { entity_id: "number.vardagsrum_bass", device_id: "d1", platform: "sonos", translation_key: "bass" },
+  "number.vardagsrum_treble": { entity_id: "number.vardagsrum_treble", device_id: "d1", platform: "sonos", translation_key: "treble" },
+  "number.vardagsrum_balance": { entity_id: "number.vardagsrum_balance", device_id: "d1", platform: "sonos", translation_key: "balance" },
+  "number.vardagsrum_audio_delay": { entity_id: "number.vardagsrum_audio_delay", device_id: "d1", platform: "sonos", translation_key: "audio_delay" },
+  "switch.vardagsrum_loudness": { entity_id: "switch.vardagsrum_loudness", device_id: "d1", platform: "sonos", translation_key: "loudness" },
+  "switch.vardagsrum_night_sound": { entity_id: "switch.vardagsrum_night_sound", device_id: "d1", platform: "sonos", translation_key: "night_sound" },
+  "switch.vardagsrum_speech_enhancement": { entity_id: "switch.vardagsrum_speech_enhancement", device_id: "d1", platform: "sonos", translation_key: "speech_enhancement" },
+  "media_player.wiim": { entity_id: "media_player.wiim", device_id: "d2", platform: "linkplay" },
+};
+const cards = [];
+let hass;
+function publish() { hass = { ...hass, states: { ...states } }; cards.forEach((c) => (c.hass = hass)); }
+function patch(id, st, attrs) {
+  const s = states[id];
+  states[id] = { ...s, ...(st != null ? { state: st } : {}), attributes: { ...s.attributes, ...(attrs || {}) } };
+  setTimeout(publish, 150); // a little latency, like a real speaker
+}
+hass = {
+  states: { ...states }, entities, config: {},
+  callService(domain, svc, data) {
+    console.log("callService", domain, svc, data);
+    const id = data.entity_id;
+    if (svc === "set_value") patch(id, String(data.value));
+    else if (svc === "turn_on") patch(id, id.startsWith("media_player") ? "idle" : "on");
+    else if (svc === "turn_off") patch(id, "off");
+    else if (svc === "volume_set") patch(id, null, { volume_level: data.volume_level });
+    else if (svc === "select_sound_mode") patch(id, null, { sound_mode: data.sound_mode });
+    return Promise.resolve();
+  },
+};
+
+const configs = {
+  "host-virtual": { type: "custom:vintage-eq-card", bands: 10, analyzer_style: "led", demo_playing: true,
+    presets: [
+      { name: "Rock", values: [5, 4, 2, -1, -2, -1, 1, 3, 4, 5] },
+      { name: "Pop", values: [-1, 1, 3, 4, 3, 1, -1, -1, 1, 2] },
+      { name: "Jazz", values: [3, 2, 1, 2, -1, -1, 0, 1, 2, 3] },
+      { name: "Vocal", values: [-2, -2, -1, 1, 4, 5, 4, 2, 0, -1] },
+      { name: "Loud", values: [7, 5, 0, -2, -3, -2, 0, 2, 5, 7] },
+    ] },
+  "host-sonos": { type: "custom:vintage-eq-card", entity: "media_player.vardagsrum" },
+  "host-linkplay": { type: "custom:vintage-eq-card", entity: "media_player.wiim", theme: "onkyo", width: "wide" },
+  "host-compact": { type: "custom:vintage-eq-card", bands: 7, layout: "compact", theme: "silver", analyzer_style: "led", demo_playing: true },
+};
+for (const [host, cfg] of Object.entries(configs)) {
+  const el = document.createElement("vintage-eq-card");
+  el.setConfig(cfg);
+  document.getElementById(host).appendChild(el);
+  el.hass = hass;
+  cards.push(el);
+}
+const sonosCard = cards[1];
+
+const themesEl = document.getElementById("themes");
+["technics", "onkyo", "silver", "champagne"].forEach((t) => {
+  const b = document.createElement("button");
+  b.textContent = t;
+  b.onclick = () => { [cards[0], cards[1]].forEach((c, i) => c.setConfig({ ...Object.values(configs)[i], theme: t })); };
+  themesEl.appendChild(b);
+});
+const stylesEl = document.getElementById("styles");
+["vfd", "led"].forEach((s) => {
+  const b = document.createElement("button");
+  b.textContent = `analyzer_style: ${s}`;
+  b.onclick = () => { [cards[0], cards[1]].forEach((c, i) => c.setConfig({ ...Object.values(configs)[i], analyzer_style: s })); };
+  stylesEl.appendChild(b);
+});
+document.getElementById("play").onclick = () => {
+  const playing = states["media_player.vardagsrum"].state === "playing";
+  patch("media_player.vardagsrum", playing ? "paused" : "playing");
+  patch("media_player.wiim", playing ? "paused" : "playing");
+};
+</script>
+</body>
+</html>
