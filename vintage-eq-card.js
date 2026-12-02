@@ -5,7 +5,7 @@
  * License: CC BY-NC 4.0
  */
 
-const VE_VERSION = "1.1.0";
+const VE_VERSION = "1.2.0";
 
 /* ------------------------------------------------------------------ */
 /*  Seven-segment renderer                                             */
@@ -146,7 +146,9 @@ ha-card { display:block; contain:inline-size; min-width:0;
 .main { display:grid; grid-template-columns:auto 1fr auto; grid-template-areas:"power vfd knob";
   gap:14px; align-items:center; padding:12px 4px 10px; }
 .power-col { grid-area:power; display:flex; flex-direction:column; align-items:center; gap:10px; }
-.vfd { grid-area:vfd; }
+.vfdrow { grid-area:vfd; display:flex; gap:10px; min-width:0; align-items:stretch; }
+.vfdrow .vfd { flex:1; }
+.vfdrow .vu.v { height:auto; margin-top:0; align-self:stretch; min-height:96px; }
 .knob-col { grid-area:knob; }
 .phones { width:20px; height:20px; border-radius:50%;
   background:radial-gradient(circle, #000 0 30%, #777 32% 46%, #222 50% 100%);
@@ -653,6 +655,7 @@ class VintageEqCard extends HTMLElement {
       show_spectrum: "Show spectrum analyser",
       show_curve: "Show EQ curve",
       vu_meter: "LED peak level meter (VU)",
+      show_eq: "Show the equalizer (faders and presets)",
     };
     const sel = (options) => ({ select: { mode: "dropdown", options } });
     return {
@@ -708,6 +711,7 @@ class VintageEqCard extends HTMLElement {
         { type: "grid", name: "", schema: [
           { name: "show_spectrum", selector: { boolean: {} } },
           { name: "show_curve", selector: { boolean: {} } },
+          { name: "show_eq", selector: { boolean: {} } },
         ] },
       ],
       computeLabel: (s) => labels[s.name] ?? s.name,
@@ -745,10 +749,13 @@ class VintageEqCard extends HTMLElement {
       preset_style: "auto",
       show_spectrum: true,
       show_curve: true,
+      show_eq: true,
       ...config,
     };
     const vu = this._config.vu_meter;
     this._config.vu_meter = vu === true ? "vertical" : ["vertical", "horizontal"].includes(vu) ? vu : "off";
+    // Without the equalizer the card is a peak level meter, so it always has a meter.
+    if (this._config.show_eq === false && this._config.vu_meter === "off") this._config.vu_meter = "vertical";
     if (config.analyser_style && !config.analyzer_style) this._config.analyzer_style = config.analyser_style;
     this._structKey = null;
     this._built = false;
@@ -1033,6 +1040,8 @@ class VintageEqCard extends HTMLElement {
     const c = this._config, r = this._r || this._resolve();
     this._structKey = r.key;
     const compact = c.layout === "compact";
+    const eq = c.show_eq !== false;
+    this._eq = eq;
     const led = c.analyzer_style === "led";
     const n = r.bands.length;
     const cols = clamp(n * 2, 14, 28);
@@ -1079,7 +1088,7 @@ class VintageEqCard extends HTMLElement {
         <div class="unit theme-${THEMES.includes(c.theme) ? c.theme : "technics"}${compact ? " compact" : ""}">
           <div class="head">
             <div class="brand"></div>
-            <div class="model"><span>Stereo Graphic Equalizer</span><b></b></div>
+            <div class="model"><span>${eq ? "Stereo Graphic Equalizer" : "Stereo Peak Level Meter"}</span><b></b></div>
           </div>
 
           <div class="main">
@@ -1092,11 +1101,12 @@ class VintageEqCard extends HTMLElement {
               <div class="tiny">PHONES</div>
             </div>
 
+            <div class="vfdrow">
             <div class="vfd">
               <div class="ind">
-                <span data-ind="eq" class="on">EQ</span>
+                ${eq ? `<span data-ind="eq" class="on">EQ</span>
                 <span data-ind="flat">FLAT</span>
-                <span data-ind="preset" class="alt">PRESET</span>
+                <span data-ind="preset" class="alt">PRESET</span>` : `<span data-ind="peak" class="on">PEAK LEVEL</span>`}
                 ${swInd}
                 <span data-ind="play">▶ PLAY</span>
                 <span data-ind="mute" class="alt">MUTING</span>
@@ -1113,19 +1123,21 @@ class VintageEqCard extends HTMLElement {
                   <div class="ana ${led ? "ledstyle" : "vfdstyle"}" data-el="ana" ${c.show_spectrum === false ? 'style="visibility:hidden"' : ""}>
                     ${Array.from({ length: cols }, () => `<div class="col"><div class="lit"></div><div class="pk"></div></div>`).join("")}
                   </div>
-                  <div class="curve" ${c.show_curve === false ? "hidden" : ""}>
+                  <div class="curve" ${c.show_curve === false || !eq ? "hidden" : ""}>
                     <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="zero" data-el="zero"/><path data-el="path"/></svg>
                     ${r.bands.map((b, i) => `<div class="dot" data-dot="${i}"></div>`).join("")}
                   </div>
                 </div>
-                <div class="freqs glow">${r.bands.map((b) => `<span>${b.label.toUpperCase()}</span>`).join("")}</div>
+                <div class="freqs glow" ${eq ? "" : "hidden"}>${r.bands.map((b) => `<span>${b.label.toUpperCase()}</span>`).join("")}</div>
               </div>
+            </div>
+            ${eq ? "" : vuV}
             </div>
             ${knobHtml}
           </div>
 
           ${vuH}
-          <div class="bank-title"><span>${n}-band graphic equalizer</span><span>${r.bands.every((b) => b.hz) ? "Hz" : (b0.unit || "")}</span></div>
+          ${eq ? `<div class="bank-title"><span>${n}-band graphic equalizer</span><span>${r.bands.every((b) => b.hz) ? "Hz" : (b0.unit || "")}</span></div>
           <div class="bank">
             ${scale("l")}
             <div class="faders">
@@ -1140,17 +1152,17 @@ class VintageEqCard extends HTMLElement {
                 </div>`).join("")}
             </div>
             ${c.vu_meter === "vertical" ? "" : scale("r")}${vuV}
-          </div>
+          </div>` : ""}
 
-          <div class="controls">
-            <div class="rsel" data-el="preset-sel" ${presetStyle === "knob" && r.presets.list.length ? "" : "hidden"}></div>
+          <div class="controls" ${eq || r.switches.length ? "" : "hidden"}>
+            <div class="rsel" data-el="preset-sel" ${eq && presetStyle === "knob" && r.presets.list.length ? "" : "hidden"}></div>
             <div class="group" ${r.switches.length ? "" : "hidden"}>
               <div class="group-title">Sound</div>
               <div class="btns">
                 ${r.switches.map((s, i) => `<button class="btn" data-sw="${i}" title="${s.label}"><span class="led"></span><span class="cap">${s.label.toUpperCase()}</span></button>`).join("")}
               </div>
             </div>
-            <div class="group" ${presetStyle === "buttons" && r.presets.list.length || r.presets.kind === "values" || r.presets.kind === "none" ? "" : "hidden"}>
+            <div class="group" ${eq && (presetStyle === "buttons" && r.presets.list.length || r.presets.kind === "values" || r.presets.kind === "none") ? "" : "hidden"}>
               <div class="group-title">${r.presets.kind === "sound_mode" ? "Sound mode" : "EQ memory"}</div>
               <div class="btns">
                 ${presetStyle === "buttons" ? r.presets.list.map((p, i) =>
@@ -1161,7 +1173,7 @@ class VintageEqCard extends HTMLElement {
             </div>
           </div>
 
-          <div class="footer"><span>Spectrum analyzer · Peak hold</span><span>Low noise · Class A</span></div>
+          <div class="footer"><span>${eq ? "Spectrum analyzer · Peak hold" : "Peak hold · −20 to +6 dB"}</span><span>Low noise · Class A</span></div>
         </div>
       </ha-card>`;
 
@@ -1193,7 +1205,7 @@ class VintageEqCard extends HTMLElement {
     this._el.fcols.forEach((col, i) => this._bindFader(col, r.bands[i]));
     if (this._el.knob) this._bindKnob();
     this._presetSel = null;
-    if (presetStyle === "knob" && r.presets.list.length) {
+    if (eq && presetStyle === "knob" && r.presets.list.length) {
       this._presetSel = new RotarySelector($('[data-el="preset-sel"]'), c.preset_title || (r.presets.kind === "sound_mode" ? "Sound mode" : "EQ preset"),
         (i) => this._applyPreset(i));
       this._presetSel.setOptions(r.presets.list.map((p, i) => ({ id: String(i), label: p.name })));
@@ -1404,6 +1416,8 @@ class VintageEqCard extends HTMLElement {
     el.unit.classList.toggle("standby", standby);
     if (el.power) el.power.classList.toggle("on", !!mp && !standby);
 
+    if (!this._eq) { this._updateMeterOnly(mp, standby); return; }
+
     // faders
     const vals = r.bands.map((b) => this._val(b));
     r.bands.forEach((b, i) => {
@@ -1465,6 +1479,34 @@ class VintageEqCard extends HTMLElement {
     // analyser
     this._playing = !c.entity ? !!c.demo_playing : mp?.state === "playing";
     if (c.show_spectrum !== false || c.vu_meter !== "off") this._ensureSpectrum();
+  }
+
+  /** Display and indicators when the card is only a peak level meter (show_eq: false). */
+  _updateMeterOnly(mp, standby) {
+    const c = this._config, r = this._r, el = this._el, a = mp?.attributes || {};
+    let l1, l2;
+    if (this._flash && Date.now() < this._flash.until) {
+      l1 = this._flash.text;
+      l2 = this._flash.sub ?? "";
+    } else {
+      l1 = a.media_title || a.friendly_name || "PEAK LEVEL";
+      l2 = standby ? "STANDBY" : [a.media_artist, a.media_title ? a.friendly_name : ""].filter(Boolean).join(" · ");
+    }
+    if (el.l1.textContent !== l1) el.l1.textContent = l1;
+    if (el.l2.textContent !== l2) el.l2.textContent = l2;
+    el.unitLbl.textContent = "DB";
+    if (!this._specTimer) this._setSeg("--");
+    this._ind("play", mp?.state === "playing");
+    this._ind("mute", a.is_volume_muted);
+    r.switches.forEach((s, i) => {
+      const on = this._st(s.entity)?.state === "on";
+      this.shadowRoot.querySelector(`[data-swind="${i}"]`)?.classList.toggle("on", on);
+      this.shadowRoot.querySelector(`[data-sw="${i}"] .led`)?.classList.toggle("on", on);
+    });
+    this._gains = [];
+    if (el.dimple) el.dimple.style.transform = `rotate(${-150 + this._knobValue() * 300}deg)`;
+    this._playing = !c.entity ? !!c.demo_playing : mp?.state === "playing";
+    this._ensureSpectrum();
   }
 
   _bandX(i) { return ((i + 0.5) / this._r.bands.length) * 100; }
@@ -1579,6 +1621,11 @@ class VintageEqCard extends HTMLElement {
       VU_SEGS.forEach((s, i) => { if (s <= pdb) peakIdx = i; });
       bars[ch].forEach((el, i) => el.classList.toggle("on", VU_SEGS[i] <= db || (i === peakIdx && m.pk > 0.02)));
     });
+    if (!this._eq) { // the seven-segment display shows the peak level of the louder channel
+      const pk = Math.max(this._vu[0].pk, this._vu[1].pk);
+      const d = Math.round(-24 + pk * 30);
+      this._setSeg(pk < 0.14 ? "--" : d > 0 ? String(d) : d === 0 ? "0" : `-${Math.abs(d)}`);
+    }
     return busy;
   }
 

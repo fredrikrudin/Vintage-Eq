@@ -18,6 +18,12 @@ A Home Assistant Lovelace card styled like a late-80s **stereo graphic equalizer
 |---|---|
 | ![Vertical VU](images/led.png) | ![Horizontal VU](images/sonos.png) |
 
+### Meter only (`show_eq: false`)
+
+| Vertical meter beside the display (`theme: onkyo`) | `vu_meter: horizontal`, `layout: compact`, `theme: champagne` |
+|---|---|
+| ![Meter only, vertical](images/meter-vertical.png) | ![Meter only, horizontal](images/meter-horizontal.png) |
+
 ### Speakers
 
 | Sonos – bass, treble, loudness, night sound, speech and balance are found automatically | LinkPlay / WiiM – the sound modes become EQ presets, and the faders show each mode's curve |
@@ -40,6 +46,7 @@ A Home Assistant Lovelace card styled like a late-80s **stereo graphic equalizer
 
   The analyser is decorative. It moves while the speaker is playing and follows the shape of your EQ settings.
 - **LED peak level meter.** `vu_meter: vertical` or `horizontal` adds an L/R meter like on an 80s cassette deck. It has rectangular LED segments from −20 to +6 dB (green below 0, then yellow, amber at +3 and red at +6), a printed dB scale and peak hold. Like the analyser, it is decorative and moves while the speaker is playing.
+- **Meter only.** `show_eq: false` removes the faders, the EQ presets and FLAT, so only the peak level meter is left. The display shows the track and artist, and the seven-segment readout shows the peak level in dB. The vertical meter moves up beside the display. The analyser, the sound buttons (loudness, night …) and the big knob stay unless you turn them off.
 - **Automatic Sonos support.** Point `entity` at a Sonos speaker, and the card finds the sound settings on the same device: **Bass** and **Treble** (plus **Sub** and **Surround** levels on home-theatre setups) as faders, **Loudness**, **Night sound** and **Speech enhancement** as buttons, and **Balance** on the big knob.
 - **Sound modes / EQ presets.** If the speaker has sound modes (LinkPlay/WiiM, many receivers), they become the EQ presets. Up to 7 presets go on a rotary knob, and more than that become buttons. When the speaker has no fader entities of its own, the 10 faders move to an approximate curve for the selected mode (Rock, Jazz, Classical, Vocal, Bass booster …).
 - **Your own presets.** With `presets` in YAML, the card stores EQ curves and sets every fader when you pick one. The FLAT button sets every band to 0.
@@ -106,6 +113,16 @@ presets:
     values: [-2, 0, 4, 2, -1]
 ```
 
+### Meter only (no equalizer)
+
+```yaml
+type: custom:vintage-eq-card
+entity: media_player.vardagsrum
+show_eq: false
+vu_meter: vertical                        # or horizontal
+show_spectrum: false                      # optional: hide the analyser too
+```
+
 ### Faders without entities, calling a script
 
 ```yaml
@@ -138,6 +155,7 @@ band_action:
 | `band_action` | – | An action for faders with no entity: `action: domain.service` plus `data`. `{value}`, `{index}`, `{label}` and `{id}` are filled in. |
 | `analyzer_style` | `vfd` | `led` (colored LEDs) or `vfd` (display color with the EQ curve). |
 | `vu_meter` | `off` | `vertical` (beside the faders), `horizontal` (under the display) or `off`. `true` means `vertical`. |
+| `show_eq` | `true` | Set to `false` to show only the peak level meter: no faders, EQ presets or FLAT. If `vu_meter` is off, it becomes `vertical`. |
 | `show_spectrum` | `true` | Shows the analyser bars. |
 | `show_curve` | `true` | Shows the EQ curve (in `vfd` style). |
 | `theme` | `technics` | `technics`, `onkyo`, `silver` or `champagne`. |

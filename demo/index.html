@@ -29,6 +29,10 @@
   <div><h2>10-band graphic EQ · LED analyser · vertical VU</h2><div id="host-virtual"></div></div>
   <div><h2>Sonos room · horizontal VU</h2><div id="host-sonos"></div></div>
   <div class="pair">
+    <div><h2>Meter only · vertical</h2><div id="host-vu-v"></div></div>
+    <div><h2>Meter only · horizontal, compact</h2><div id="host-vu-h"></div></div>
+  </div>
+  <div class="pair">
     <div><h2>LinkPlay / WiiM · sound modes</h2><div id="host-linkplay"></div></div>
     <div><h2>Compact</h2><div id="host-compact"></div></div>
   </div>
@@ -97,6 +101,8 @@ const configs = {
     ] },
   "host-sonos": { type: "custom:vintage-eq-card", entity: "media_player.vardagsrum", vu_meter: "horizontal" },
   "host-linkplay": { type: "custom:vintage-eq-card", entity: "media_player.wiim", theme: "onkyo", width: "wide" },
+  "host-vu-v": { type: "custom:vintage-eq-card", entity: "media_player.vardagsrum", show_eq: false, theme: "onkyo" },
+  "host-vu-h": { type: "custom:vintage-eq-card", entity: "media_player.vardagsrum", show_eq: false, vu_meter: "horizontal", layout: "compact", knob: "none", theme: "champagne" },
   "host-compact": { type: "custom:vintage-eq-card", bands: 7, layout: "compact", theme: "silver", analyzer_style: "led", vu_meter: "vertical", demo_playing: true },
 };
 for (const [host, cfg] of Object.entries(configs)) {

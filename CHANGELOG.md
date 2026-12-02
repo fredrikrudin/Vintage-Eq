@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.2.0 – 2026-12-02
+- **Meter only.** `show_eq: false` hides the faders, the EQ presets and FLAT, so the card becomes a stereo peak level meter. The display shows the track and artist, and the seven-segment readout shows the live peak level in dB. With `vu_meter: vertical` the meter moves up beside the display. If `vu_meter` is off, it is turned on as `vertical`. It can also be set in the visual editor.
+
 ## v1.1.0 – 2026-12-01
 - **LED peak level meter.** `vu_meter: vertical | horizontal` adds an L/R meter in the style of an 80s cassette deck. It has rectangular LED segments from −20 to +6 dB (green, yellow, amber at +3, red at +6), a printed dB scale and peak hold. `vertical` puts it beside the faders, and `horizontal` puts it in a strip under the display. It can also be set in the visual editor.
 
